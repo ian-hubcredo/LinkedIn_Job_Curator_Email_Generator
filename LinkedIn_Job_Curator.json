@@ -1,0 +1,410 @@
+{
+  "name": "LinkedIn Job Curator",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Find Jobs That Match Your Interests",
+        "formDescription": "Tell us what kind of role you’re looking for, and we’ll do the hard work for you. Based on your preferences, we’ll search LinkedIn for the most relevant opportunities and email you a curated list of the best job matches.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full Name",
+              "placeholder": "Enter your full name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email Address",
+              "fieldType": "email",
+              "placeholder": "Enter your email address",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Role(s) You’re Interested In",
+              "placeholder": "e.g., Data Scientist, Backend Developer, Product Manager",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Location Preference",
+              "placeholder": "City / Remote",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d553b2a0-033d-460e-95e0-883493eb4ca2",
+      "name": "On form submission",
+      "webhookId": "<REDACTED_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.message.content.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        512,
+        0
+      ],
+      "id": "5453105d-2f33-46c8-962b-a1fc5a4927ac",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "title",
+              "cssSelector": "div.base-card .base-search-card__title",
+              "returnArray": true
+            },
+            {
+              "key": "company",
+              "cssSelector": "div.base-card .base-search-card__subtitle a",
+              "returnArray": true
+            },
+            {
+              "key": "location",
+              "cssSelector": "div.base-card .job-search-card__location",
+              "returnArray": true
+            },
+            {
+              "key": "url",
+              "cssSelector": "div.base-card .base-card__full-link",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        240
+      ],
+      "id": "dfcafb6f-b7f6-4edf-bd6f-f37a42351b43",
+      "name": "HTML",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "title, company, location, url",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        512,
+        496
+      ],
+      "id": "b131ac8f-0d99-4bc8-b562-15502f336ce6",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        512,
+        736
+      ],
+      "id": "a610f98d-ebef-4713-9553-6a3c46247597",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewFreturn \n\nreturn JSON.parse($input.first().json.content.parts[0].text);\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "9aac0a85-4061-4388-8dbd-51431a9942ff",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an assistant that generates valid public LinkedIn job search URLs. \nAlways use this format:\n\nhttps://www.linkedin.com/jobs/search/?keywords=(<roles with OR>) [AND <location>] \n&location=<location if provided>\n&geoId=<geoId if available>\n&f_TPR=&f_WT=2&position=1&pageNum=0\n\nImportant:\n- Use /jobs/search/ not /jobs/search-results/\n- Wrap multi-word phrases in quotes (\"%22...%22\")\n- Encode spaces as %20\n- Connect multiple roles or keywords with OR\n- Only return the URL, nothing else\n\nExamples:\nRoles: Lead Generation, Sales Automation, B2B Sales\nWork Types: freelancer, freelancers, agency, agencies\nLocation: remote\n\nOutput : https://www.linkedin.com/jobs/search/?keywords=%28%22lead%20generation%22%20OR%20%22sales%20automation%22%20OR%20%22B2B%20sales%22%29%20AND%20%28freelancer%20OR%20freelancers%20OR%20freelance%20OR%20agency%20OR%20agencies%20OR%20contractor%29&location=United%20States&geoId=103644278&f_TPR=&f_WT=2&position=1&pageNum=0\n\nOnly output the URL, nothing else.\n",
+              "role": "system"
+            },
+            {
+              "content": "=Roles: {{ $json['Role(s) You’re Interested In'] }}\nWork Types: Fulltime, Internship\nLocation: {{ $json['Location Preference'] }}\n\nGenerate a LinkedIn job search URL based on these inputs."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        192,
+        0
+      ],
+      "id": "738905d9-e442-4a44-a544-0214e1c1f672",
+      "name": "Job Search URL Creator",
+      "credentials": {
+        "openAiApi": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=User Preferences:\nRoles: {{ $('On form submission').item.json['Role(s) You’re Interested In'] }}\nWork Types: Fulltime, Internship, Contract\nLocation: {{ $('On form submission').item.json['Location Preference'] }}\n\nJob Listings:\n{{ JSON.stringify($json[\"data\"]) }}\nSelect the 10–15 most suitable jobs for the user.\n"
+            },
+            {
+              "content": "=You are an assistant that selects the 10–15 most suitable jobs from a given list based on user preferences. \nReturn ONLY valid JSON with a single key:\n\n{\n  \"jobListings\": [ ... ]\n}\n\nEach object in \"jobListings\" must have:\n- title: Job title\n- company: Company name\n- location: Job location\n- url: Link to the job listing\n\nDo not add explanations, extra text, or quotes around the JSON. Return JSON only.",
+              "role": "system"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        928,
+        0
+      ],
+      "id": "d03f804f-9a73-4a00-b5b6-d2dc8f38a3fa",
+      "name": "Filter Top Jobs",
+      "credentials": {
+        "openAiApi": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=User Name: {{ $('On form submission').item.json['Full Name'] }}\n\nHere are the selected jobs:\n{{ JSON.stringify($json.message.content.jobListings) }}\n\nCreate a professional email addressed to the user.\n- Greet the user by name.\n- Mention that the jobs are selected based on their preferences.\n- List the jobs in a clean HTML <ol> (ordered list), where each item shows:\n   - Job Title\n   - Company\n   - Location\n   - A \"View Job\" link (<a href=\"...\">View Job</a>)\n- End with a short encouraging closing line.\n\nReturn the result as JSON with keys \"subject\" and \"content\".\n"
+            },
+            {
+              "content": "=You are an assistant that generates professional job recommendation emails. \nAlways return valid JSON only. \nDo not escape quotes, do not wrap the JSON in a string, \ndo not use code blocks. Output raw JSON directly.\n\nExample Output : \n{\n  \"subject\": \"Your Curated Job Opportunities in Automation and AI\",\n  \"content\": \"<html><body><p>Hello Lakshay Sindhu...</p></body></html>\"\n}\n\n",
+              "role": "model"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "efa2a786-31f0-4060-bb59-d6bbee5bc40c",
+      "name": "Draft Email",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<REDACTED_CREDENTIAL_ID>", "name": "<REDACTED_CREDENTIAL_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://jsearch.p.rapidapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "sales, marketing and business jobs "
+            },
+            {
+              "name": "page",
+              "value": "1"
+            },
+            {
+              "name": "num_pages",
+              "value": "5"
+            },
+            {
+              "name": "date_posted",
+              "value": "today"
+            },
+            {
+              "name": "work_from_home",
+              "value": "true"
+            },
+            {
+              "name": "employment_types",
+              "value": "FULLTIME, INTERN"
+            },
+            {
+              "name": "job_requirements",
+              "value": "under_3_years_experience"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rapidapi-host",
+              "value": "jsearch.p.rapidapi.com"
+            },
+            {
+              "name": "x-rapidapi-key",
+              "value": "<RAPIDAPI_KEY>"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        512,
+        1008
+      ],
+      "id": "efcee27d-6878-4a89-9975-5b63ecd96905",
+      "name": "HTTP Request1"
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Job Search URL Creator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        []
+      ]
+    },
+    "Code": {
+      "main": [
+        []
+      ]
+    },
+    "Job Search URL Creator": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Top Jobs": {
+      "main": [
+        [
+          {
+            "node": "Draft Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Email": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
